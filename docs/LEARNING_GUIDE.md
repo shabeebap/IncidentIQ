@@ -17,6 +17,61 @@ Use your React experience as a starting point. For each [ticket](BACKLOG.md), pr
 | IIQ-010, IIQ-011 | Break a local assertion, follow its exit status through the task runner and identify the CI step that must fail. | How can a green pipeline hide missing coverage? |
 | IIQ-012 | Rehearse the setup instructions without relying on an already running process. List filesystem state and runtime state separately. | Which local assumptions tend to break a clean build? |
 
+## Workspace exercise (IIQ-002)
+
+After [developer setup](../README.md#developer-setup), run this from the repository root in Bash or Zsh. The subshell copies the configuration into a fresh temporary directory so the real lockfile stays untouched. The exercise uses the IIQ-002 configuration and leaves the printed directory available for inspection.
+
+- Package graph — `workspace-demo → workspace-shared`. The demo asks pnpm for a local package with `workspace:*`.
+- Task graph — `workspace-shared#build → workspace-demo#build`. Turbo follows `^build` to produce the file before the demo reads it through the pnpm link.
+
+Predict which tasks will run when you delete a generated file, then when you edit a source file.
+
+```sh
+(
+set -e
+scratch=$(mktemp -d)
+echo "Exercise directory: $scratch"
+cp package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json .gitignore "$scratch/"
+cd "$scratch"
+git init -q
+mkdir -p packages/workspace-shared apps/workspace-demo
+printf 'alpha\n' > packages/workspace-shared/input.txt
+cat > packages/workspace-shared/package.json <<'EOF'
+{
+  "name": "@incidentiq/workspace-shared",
+  "private": true,
+  "scripts": { "build": "mkdir -p dist && cp input.txt dist/result.txt" }
+}
+EOF
+cat > apps/workspace-demo/package.json <<'EOF'
+{
+  "name": "@incidentiq/workspace-demo",
+  "private": true,
+  "dependencies": { "@incidentiq/workspace-shared": "workspace:*" },
+  "scripts": { "build": "mkdir -p dist && cp node_modules/@incidentiq/workspace-shared/dist/result.txt dist/result.txt" }
+}
+EOF
+
+# Expect ERR_PNPM_OUTDATED_LOCKFILE because the demo dependency is new.
+if pnpm install --frozen-lockfile; then exit 1; fi
+pnpm install
+pnpm -r list --depth -1
+pnpm exec turbo run build --dry=json
+pnpm build
+unlink apps/workspace-demo/dist/result.txt
+pnpm build
+cat apps/workspace-demo/dist/result.txt
+printf 'beta\n' > packages/workspace-shared/input.txt
+pnpm build
+cat apps/workspace-demo/dist/result.txt
+pnpm build
+)
+```
+
+The first frozen install rejected the missing dependency. A normal install updated the temporary lockfile. Both tasks ran on the first build. On the second, two cache hits restored the deleted output (`alpha`) because `dist/**` is a declared output. Changing the shared input changed its task hash and the downstream hash. Both tasks ran again and the consumer printed `beta`. The fourth build had two cache hits.
+
+If a build reads an environment variable that can change its output, how would you make sure Turbo includes that value in its cache key?
+
 ## First design review
 
 Read the [payment scenario](PRODUCT_REQUIREMENTS.md) and [architecture](ARCHITECTURE.md). Two engineers click Acknowledge at the same time. Draw both requests before reading the proposed request flow.
