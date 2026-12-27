@@ -1,6 +1,6 @@
 # IIQ-EPIC-01 · Engineering foundation
 
-Deliver a reproducible workspace, three minimal application shells and local validation. All tickets are P0 for this milestone. IIQ-001 is in review. IIQ-002 through IIQ-012 are proposed and each needs approval. Points estimate relative complexity, with 33 points in total.
+Deliver a reproducible workspace, three minimal application shells and local validation. All tickets are P0 for this milestone. IIQ-001 is complete. IIQ-002 is in review. IIQ-003 through IIQ-012 are proposed and each needs approval. Points estimate relative complexity, with 33 points in total.
 
 ## Dependency order and acceptance criteria
 
@@ -23,9 +23,13 @@ Read the prerequisites as direct dependencies. Follow the [workflow](DEVELOPMENT
 
 The API ticket owns its first endpoint test. IIQ-010 coordinates tests across packages. IIQ-008 enables vector storage only. Semantic retrieval and analysis remain outside this milestone.
 
-## Next proposal · IIQ-002
+## IIQ-002 verification
 
-Decide version compatibility and workspace globs before installing anything. Expected files are the root package manifest, pnpm workspace and lock files, Turbo configuration, runtime pin, ignore rules and README. Demonstrate how the task runner discovers a package and why changing an input invalidates a cached result.
+On macOS arm64, Node 24.24.0 and pnpm 11.29.1 ran local Turbo 2.11.17. Both workspace globs discovered [temporary packages](LEARNING_GUIDE.md#workspace-exercise-iiq-002). The root build ran the shared task before its consumer. A cache hit restored a missing output and a shared input change invalidated both builds. After removing the samples, two frozen installs preserved the root lockfile. The repository currently has zero child build tasks.
+
+## Next proposal · IIQ-003
+
+Propose strict TypeScript presets, ESLint and Prettier with passing and failing samples before adding shared tooling.
 
 ## Future delivery sequence
 
